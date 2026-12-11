@@ -21,6 +21,10 @@ public class SpeechAnalyzerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler
   var liveStartingId: Int?
   /// `stopLive` / `cancelLive` that arrived while the session was being set up.
   var pendingLiveEnd: LiveEnd?
+  /// Highest id `startLive` has begun with.
+  var maxStartedLiveId = -1
+  /// `stopLive` / `cancelLive` that arrived before their `startLive` ran.
+  var earlyLiveEnds: [Int: LiveEnd] = [:]
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let instance = SpeechAnalyzerPlugin()

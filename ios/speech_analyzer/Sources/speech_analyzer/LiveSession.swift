@@ -144,6 +144,17 @@ enum LiveEnd { case stop, cancel }
 extension SpeechAnalyzerPlugin {
   @MainActor
   func startLive(id: Int, config: TranscriberConfig) async throws {
+    maxStartedLiveId = max(maxStartedLiveId, id)
+    // Each method call runs in its own Task, so a stop/cancel sent right
+    // after the start can be handled first. It was recorded; honour it now.
+    switch earlyLiveEnds.removeValue(forKey: id) {
+    case .stop?:
+      emitDone(id)
+      return
+    case .cancel?:
+      return
+    case nil: break
+    }
     if live != nil || liveStartingId != nil {
       throw PluginError.busy("A live transcription is already running.")
     }
@@ -180,7 +191,10 @@ extension SpeechAnalyzerPlugin {
       pendingLiveEnd = pendingLiveEnd ?? .stop
       return
     }
-    guard let session = live, session.id == id else { return }
+    guard let session = live, session.id == id else {
+      recordEarlyLiveEnd(id, .stop)
+      return
+    }
     try await session.stop()
   }
 
@@ -190,8 +204,20 @@ extension SpeechAnalyzerPlugin {
       pendingLiveEnd = .cancel
       return
     }
-    guard let session = live, session.id == id else { return }
+    guard let session = live, session.id == id else {
+      recordEarlyLiveEnd(id, .cancel)
+      return
+    }
     live = nil
     await session.cancel()
+  }
+
+  /// Remembers a stop/cancel for a session whose `startLive` has not run yet.
+  /// Dart ids only increase, so an id at or below the newest started one
+  /// belongs to a session that already ended and is ignored (nothing piles up).
+  @MainActor
+  private func recordEarlyLiveEnd(_ id: Int, _ end: LiveEnd) {
+    guard id > maxStartedLiveId else { return }
+    if end == .cancel || earlyLiveEnds[id] == nil { earlyLiveEnds[id] = end }
   }
 }
