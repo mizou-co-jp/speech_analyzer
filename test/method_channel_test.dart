@@ -151,4 +151,76 @@ void main() {
       );
     });
   });
+
+  group('transcribeFile', () {
+    test('decodes segments, words and the joined text', () async {
+      handle(
+        (call) async => {
+          'segments': [
+            {
+              'text': 'Hello',
+              'startUs': 0,
+              'endUs': 500000,
+              'isFinal': true,
+              'alternatives': ['Hallo'],
+              'words': [
+                {
+                  'text': 'Hello',
+                  'startUs': 0,
+                  'endUs': 500000,
+                  'confidence': 0.9,
+                },
+              ],
+            },
+            {
+              'text': ' world.',
+              'startUs': 600000,
+              'endUs': 1200000,
+              'isFinal': true,
+            },
+          ],
+        },
+      );
+
+      const config = DictationTranscriberConfig(
+        locale: 'en-US',
+        contentHints: {DictationContentHint.farField},
+      );
+      final result = await platform.transcribeFile('/a.m4a', config);
+
+      expect(result.text, 'Hello world.');
+      expect(result.duration, const Duration(milliseconds: 1200));
+      expect(result.segments.first.alternatives, ['Hallo']);
+      expect(
+        result.segments.first.words.single,
+        const TranscribedWord(
+          text: 'Hello',
+          start: Duration.zero,
+          end: Duration(milliseconds: 500),
+          confidence: 0.9,
+        ),
+      );
+      expect(calls.single.arguments, {
+        'path': '/a.m4a',
+        'config': config.toMap(),
+      });
+      expect((config.toMap())['contentHints'], ['farField']);
+    });
+
+    test('a missing model surfaces as AssetsNotInstalledException', () async {
+      handle(
+        (call) async => throw PlatformException(
+          code: 'assetsNotInstalled',
+          details: {'locale': 'ja-JP'},
+        ),
+      );
+      await expectLater(
+        platform.transcribeFile(
+          '/a.m4a',
+          const SpeechTranscriberConfig(locale: 'ja-JP'),
+        ),
+        throwsA(isA<AssetsNotInstalledException>()),
+      );
+    });
+  });
 }

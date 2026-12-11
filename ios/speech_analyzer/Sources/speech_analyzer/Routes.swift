@@ -21,6 +21,10 @@ extension SpeechAnalyzerPlugin {
       return try await Assets.reserve(try args.string("locale"))
     case "releaseLocale":
       return await Assets.release(try args.string("locale"))
+    // File transcription
+    case "transcribeFile":
+      return try await FileTranscription.transcribe(
+        path: try args.string("path"), config: TranscriberConfig(args.map("config")))
     default:
       return nil
     }
