@@ -14,6 +14,11 @@ final class LiveSession: @unchecked Sendable {
   private var converter: AVAudioConverter?
   private var resultsTask: Task<Void, Never>?
   private var stopped = false
+  /// Set once `finalizeAndFinishThroughEndOfInput` has been requested.
+  private var finalizing = false
+  /// Interruption / route-change observers; removed in `teardownAudio`.
+  private var observers: [NSObjectProtocol] = []
+  private weak var plugin: SpeechAnalyzerPlugin?
 
   private init(id: Int, module: any SpeechModule, analyzerFormat: AVAudioFormat) {
     self.id = id
@@ -41,6 +46,7 @@ final class LiveSession: @unchecked Sendable {
     }
 
     let session = LiveSession(id: id, module: transcriber.module, analyzerFormat: format)
+    session.plugin = plugin
     let results = transcriber.results()
     session.resultsTask = Task { @MainActor [weak plugin] in
       do {
@@ -91,6 +97,44 @@ final class LiveSession: @unchecked Sendable {
     }
     engine.prepare()
     try engine.start()
+    observeAudioEnd()
+  }
+
+  /// An audio-session interruption (phone call, Siri, …) or an engine
+  /// configuration change (route change, sample-rate change) stops the input
+  /// tap for good. Treat either like `stopLive`: finalize what was heard and
+  /// close the Dart stream with `done`.
+  private func observeAudioEnd() {
+    let center = NotificationCenter.default
+    observers.append(
+      center.addObserver(
+        forName: AVAudioSession.interruptionNotification,
+        object: AVAudioSession.sharedInstance(), queue: .main
+      ) { [weak self] note in
+        let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+        guard raw == AVAudioSession.InterruptionType.began.rawValue else { return }
+        Task { @MainActor in await self?.endFromSystem() }
+      })
+    observers.append(
+      center.addObserver(
+        forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+      ) { [weak self] _ in
+        Task { @MainActor in await self?.endFromSystem() }
+      })
+  }
+
+  @MainActor
+  private func endFromSystem() async {
+    guard !stopped else { return }
+    do {
+      try await stop()
+    } catch {
+      // Finalizing failed: drop the session and report the error.
+      resultsTask?.cancel()
+      await analyzer.cancelAndFinishNow()
+      plugin?.emitError(id, error)
+      if plugin?.live === self { plugin?.live = nil }
+    }
   }
 
   private func convert(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
@@ -117,6 +161,8 @@ final class LiveSession: @unchecked Sendable {
   private func teardownAudio() {
     guard !stopped else { return }
     stopped = true
+    for observer in observers { NotificationCenter.default.removeObserver(observer) }
+    observers.removeAll()
     engine.inputNode.removeTap(onBus: 0)
     engine.stop()
     input.finish()
@@ -127,6 +173,9 @@ final class LiveSession: @unchecked Sendable {
   @MainActor
   func stop() async throws {
     teardownAudio()
+    // Interruption and Dart's stopLive can both ask; finalize only once.
+    guard !finalizing else { return }
+    finalizing = true
     try await analyzer.finalizeAndFinishThroughEndOfInput()
   }
 
