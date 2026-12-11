@@ -1,0 +1,34 @@
+name: speech_analyzer
+description: >-
+  Flutter bindings for Apple's iOS 26 SpeechAnalyzer, SpeechTranscriber and
+  DictationTranscriber: on-device file and live microphone transcription with
+  typed results, asset downloads and typed errors.
+version: 0.1.0
+repository: https://github.com/mizou-co-jp/speech_analyzer
+issue_tracker: https://github.com/mizou-co-jp/speech_analyzer/issues
+topics:
+  - speech
+  - speech-recognition
+  - transcription
+  - ios
+  - apple
+
+environment:
+  sdk: ^3.13.1
+  flutter: '>=3.38.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  plugin_platform_interface: ^2.1.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        pluginClass: SpeechAnalyzerPlugin
