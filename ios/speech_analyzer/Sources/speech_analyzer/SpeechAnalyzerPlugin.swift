@@ -10,6 +10,10 @@ public class SpeechAnalyzerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler
   var downloads: [Int: (task: Task<Void, Never>, request: AssetInstallationRequest)] = [:]
   /// The running microphone session, if any.
   var live: LiveSession?
+  /// Id of the live session being set up (guards against a second start).
+  var liveStartingId: Int?
+  /// `stopLive` / `cancelLive` that arrived while the session was being set up.
+  var pendingLiveEnd: LiveEnd?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let instance = SpeechAnalyzerPlugin()

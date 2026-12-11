@@ -1,4 +1,188 @@
+import AVFoundation
 import Foundation
+import Speech
 
-/// Placeholder; filled in by the microphone unit.
-final class LiveSession {}
+/// One microphone transcription: `AVAudioEngine` tap → format conversion →
+/// `AsyncStream<AnalyzerInput>` → `SpeechAnalyzer` → result events.
+final class LiveSession: @unchecked Sendable {
+  let id: Int
+  private let engine = AVAudioEngine()
+  private let analyzer: SpeechAnalyzer
+  private let input: AsyncStream<AnalyzerInput>.Continuation
+  private let inputStream: AsyncStream<AnalyzerInput>
+  private let analyzerFormat: AVAudioFormat
+  private var converter: AVAudioConverter?
+  private var resultsTask: Task<Void, Never>?
+  private var stopped = false
+
+  private init(id: Int, module: any SpeechModule, analyzerFormat: AVAudioFormat) {
+    self.id = id
+    self.analyzerFormat = analyzerFormat
+    analyzer = SpeechAnalyzer(modules: [module])
+    (inputStream, input) = AsyncStream.makeStream(of: AnalyzerInput.self)
+  }
+
+  /// Checks permissions and assets, then starts the microphone.
+  @MainActor
+  static func start(id: Int, config: TranscriberConfig, plugin: SpeechAnalyzerPlugin) async throws
+    -> LiveSession
+  {
+    guard AVAudioApplication.shared.recordPermission == .granted else {
+      throw PluginError.permissionDenied("microphone")
+    }
+    let locale = try await Availability.requireReady(config)
+    let transcriber = config.makeModule(locale: locale, volatile: true)
+    try await Availability.requireInstalled(transcriber, locale: config.locale)
+    guard
+      let format = await SpeechAnalyzer.bestAvailableAudioFormat(
+        compatibleWith: [transcriber.module])
+    else {
+      throw PluginError.unsupportedDevice("No audio format is compatible with the transcriber.")
+    }
+
+    let session = LiveSession(id: id, module: transcriber.module, analyzerFormat: format)
+    let results = transcriber.results()
+    session.resultsTask = Task { @MainActor [weak plugin] in
+      do {
+        for try await segment in results {
+          plugin?.emitData(id, segment)
+        }
+        plugin?.emitDone(id)
+      } catch is CancellationError {
+        // Cancelled from Dart; nobody is listening.
+      } catch {
+        plugin?.emitError(id, error)
+      }
+      session.teardownAudio()
+      if plugin?.live === session { plugin?.live = nil }
+    }
+
+    do {
+      try await session.analyzer.prepareToAnalyze(in: format)
+      try await session.analyzer.start(inputSequence: session.inputStream)
+      try session.startAudio()
+    } catch {
+      session.resultsTask?.cancel()
+      session.teardownAudio()
+      await session.analyzer.cancelAndFinishNow()
+      throw error
+    }
+    return session
+  }
+
+  private func startAudio() throws {
+    let audioSession = AVAudioSession.sharedInstance()
+    try audioSession.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
+    try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+
+    let node = engine.inputNode
+    let inputFormat = node.outputFormat(forBus: 0)
+    guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
+      throw PluginError.unsupportedDevice("No microphone input is available.")
+    }
+    if inputFormat != analyzerFormat {
+      converter = AVAudioConverter(from: inputFormat, to: analyzerFormat)
+      // Avoid priming frames that would shift timestamps.
+      converter?.primeMethod = .none
+    }
+    node.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
+      guard let self, let converted = self.convert(buffer) else { return }
+      self.input.yield(AnalyzerInput(buffer: converted))
+    }
+    engine.prepare()
+    try engine.start()
+  }
+
+  private func convert(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+    guard let converter else { return buffer }
+    let ratio = analyzerFormat.sampleRate / buffer.format.sampleRate
+    let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up)) + 1
+    guard let output = AVAudioPCMBuffer(pcmFormat: analyzerFormat, frameCapacity: capacity) else {
+      return nil
+    }
+    var consumed = false
+    var error: NSError?
+    converter.convert(to: output, error: &error) { _, status in
+      if consumed {
+        status.pointee = .noDataNow
+        return nil
+      }
+      consumed = true
+      status.pointee = .haveData
+      return buffer
+    }
+    return error == nil && output.frameLength > 0 ? output : nil
+  }
+
+  private func teardownAudio() {
+    guard !stopped else { return }
+    stopped = true
+    engine.inputNode.removeTap(onBus: 0)
+    engine.stop()
+    input.finish()
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+
+  /// Stops the microphone and finalizes; the results task then emits `done`.
+  @MainActor
+  func stop() async throws {
+    teardownAudio()
+    try await analyzer.finalizeAndFinishThroughEndOfInput()
+  }
+
+  /// Stops immediately and drops pending audio. No further events are sent.
+  @MainActor
+  func cancel() async {
+    resultsTask?.cancel()
+    teardownAudio()
+    await analyzer.cancelAndFinishNow()
+  }
+}
+
+enum LiveEnd { case stop, cancel }
+
+extension SpeechAnalyzerPlugin {
+  @MainActor
+  func startLive(id: Int, config: TranscriberConfig) async throws {
+    if live != nil || liveStartingId != nil {
+      throw PluginError.busy("A live transcription is already running.")
+    }
+    liveStartingId = id
+    pendingLiveEnd = nil
+    defer {
+      liveStartingId = nil
+      pendingLiveEnd = nil
+    }
+    let session = try await LiveSession.start(id: id, config: config, plugin: self)
+    live = session
+    // Honour a stop/cancel that Dart sent while the microphone was starting.
+    switch pendingLiveEnd {
+    case .stop?: try await session.stop()
+    case .cancel?:
+      live = nil
+      await session.cancel()
+    case nil: break
+    }
+  }
+
+  @MainActor
+  func stopLive(id: Int) async throws {
+    if liveStartingId == id {
+      pendingLiveEnd = pendingLiveEnd ?? .stop
+      return
+    }
+    guard let session = live, session.id == id else { return }
+    try await session.stop()
+  }
+
+  @MainActor
+  func cancelLive(id: Int) async {
+    if liveStartingId == id {
+      pendingLiveEnd = .cancel
+      return
+    }
+    guard let session = live, session.id == id else { return }
+    live = nil
+    await session.cancel()
+  }
+}

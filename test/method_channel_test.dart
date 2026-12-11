@@ -18,7 +18,24 @@ void main() {
     });
   }
 
-  setUp(calls.clear);
+  // Native events are delivered straight to the channel: the plugin keeps a
+  // single subscription for its lifetime, so a per-test mock stream handler
+  // would only ever see the first `listen`.
+  void emit(Map<String, Object?> event) {
+    messenger.handlePlatformMessage(
+      platform.eventChannel.name,
+      const StandardMethodCodec().encodeSuccessEnvelope(event),
+      (_) {},
+    );
+  }
+
+  setUp(() {
+    calls.clear();
+    messenger.setMockStreamHandler(
+      platform.eventChannel,
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
+  });
   tearDown(
     () => messenger.setMockMethodCallHandler(platform.methodChannel, null),
   );
@@ -77,21 +94,12 @@ void main() {
   });
 
   group('downloadAssets', () {
-    late MockStreamHandlerEventSink sink;
-
-    setUp(() {
-      messenger.setMockStreamHandler(
-        platform.eventChannel,
-        MockStreamHandler.inline(onListen: (_, events) => sink = events),
-      );
-    });
-
     test('streams progress tagged with its id and closes on done', () async {
       handle((call) async {
         final id = (call.arguments as Map)['id'];
         if (call.method == 'downloadAssets') {
-          sink.success({'id': id + 100, 'event': 'done'}); // another stream
-          sink.success({
+          emit({'id': id + 100, 'event': 'done'}); // another stream
+          emit({
             'id': id,
             'event': 'data',
             'data': {
@@ -101,7 +109,7 @@ void main() {
               'isFinished': false,
             },
           });
-          sink.success({
+          emit({
             'id': id,
             'event': 'data',
             'data': {
@@ -111,7 +119,7 @@ void main() {
               'isFinished': true,
             },
           });
-          sink.success({'id': id, 'event': 'done'});
+          emit({'id': id, 'event': 'done'});
         }
         return null;
       });
@@ -220,6 +228,73 @@ void main() {
           const SpeechTranscriberConfig(locale: 'ja-JP'),
         ),
         throwsA(isA<AssetsNotInstalledException>()),
+      );
+    });
+  });
+
+  group('live transcription', () {
+    test('streams volatile then final results and stops on request', () async {
+      handle((call) async {
+        final id = (call.arguments as Map)['id'];
+        switch (call.method) {
+          case 'startLive':
+            for (final isFinal in [false, true]) {
+              emit({
+                'id': id,
+                'event': 'data',
+                'data': {
+                  'text': 'hi',
+                  'startUs': 0,
+                  'endUs': 100000,
+                  'isFinal': isFinal,
+                },
+              });
+            }
+          case 'stopLive':
+            emit({'id': id, 'event': 'done'});
+        }
+        return null;
+      });
+
+      final results = <TranscriptionSegment>[];
+      final done = platform
+          .startLiveTranscription(const SpeechTranscriberConfig(locale: 'en'))
+          .forEach(results.add);
+      await pumpEventQueue();
+      await platform.stopLiveTranscription();
+      await done;
+
+      expect(results.map((s) => s.isFinal), [false, true]);
+      expect(calls.map((c) => c.method), ['startLive', 'stopLive']);
+    });
+
+    test('a denied microphone fails the stream with a typed error', () async {
+      handle(
+        (call) async => throw PlatformException(
+          code: 'permissionDenied',
+          details: {'permission': 'microphone'},
+        ),
+      );
+
+      await expectLater(
+        platform.startLiveTranscription(
+          const SpeechTranscriberConfig(locale: 'en'),
+        ),
+        emitsError(
+          isA<PermissionDeniedException>().having(
+            (e) => e.permission,
+            'permission',
+            SpeechPermission.microphone,
+          ),
+        ),
+      );
+    });
+
+    test('permission status names are decoded', () async {
+      handle((call) async => 'restricted');
+      expect(
+        await platform.speechRecognitionPermission(),
+        PermissionStatus.restricted,
       );
     });
   });
