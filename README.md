@@ -104,7 +104,12 @@ await sub.cancel();
 ```
 
 Only one live session can run at a time; a second one fails with
-`BusyException`.
+`BusyException` (and `stopLiveTranscription()` still stops the first).
+
+If the audio session is interrupted (a phone call, Siri, …) or the audio
+route or engine configuration changes, the session ends as if
+`stopLiveTranscription()` had been called: the remaining audio is finalized
+and the stream closes.
 
 ### Dictation
 
