@@ -149,14 +149,23 @@ extension SpeechAnalyzerPlugin {
     }
     liveStartingId = id
     pendingLiveEnd = nil
-    defer {
+    let session: LiveSession
+    do {
+      session = try await LiveSession.start(id: id, config: config, plugin: self)
+    } catch {
       liveStartingId = nil
       pendingLiveEnd = nil
+      throw error
     }
-    let session = try await LiveSession.start(id: id, config: config, plugin: self)
     live = session
+    // Leave the "starting" state before awaiting anything below, so a cancel
+    // that arrives during `session.stop()` reaches the running session instead
+    // of being parked in `pendingLiveEnd` and dropped.
+    let end = pendingLiveEnd
+    liveStartingId = nil
+    pendingLiveEnd = nil
     // Honour a stop/cancel that Dart sent while the microphone was starting.
-    switch pendingLiveEnd {
+    switch end {
     case .stop?: try await session.stop()
     case .cancel?:
       live = nil
