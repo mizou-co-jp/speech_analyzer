@@ -2,6 +2,10 @@
 # Requires "Automated publishing" to be enabled on pub.dev
 # (Admin tab, GitHub Actions, repository mizou-co-jp/speech_analyzer,
 # tag pattern v{{version}}).
+#
+# This is a Flutter plugin, so the reusable dart-lang workflow (Dart SDK only)
+# cannot resolve it. setup-dart configures the OIDC token for pub.dev, then
+# the Flutter SDK does the actual publish.
 name: Publish to pub.dev
 
 on:
@@ -11,8 +15,14 @@ on:
 
 jobs:
   publish:
+    runs-on: ubuntu-latest
     permissions:
       id-token: write # Required for authentication using OIDC
-    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
-    # with:
-    #   environment: pub.dev
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+      - run: flutter pub get
+      - run: dart pub publish --force
