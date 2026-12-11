@@ -27,7 +27,8 @@ enum Assets {
   }
 }
 
-/// Emits a progress event only when the fraction moved by at least 1%.
+/// Emits a progress event only when the fraction moved by at least 1%
+/// in either direction (a restarted download can go backwards).
 private final class ProgressThrottle: @unchecked Sendable {
   private var last = -1.0
   private let lock = NSLock()
@@ -35,7 +36,7 @@ private final class ProgressThrottle: @unchecked Sendable {
   func shouldEmit(_ fraction: Double) -> Bool {
     lock.lock()
     defer { lock.unlock() }
-    guard fraction - last >= 0.01 else { return false }
+    guard abs(fraction - last) >= 0.01 else { return false }
     last = fraction
     return true
   }
