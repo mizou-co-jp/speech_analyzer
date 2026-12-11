@@ -18,7 +18,7 @@ enum FileTranscription {
     }
 
     let transcriber = config.makeModule(locale: locale, volatile: false)
-    try await Availability.requireInstalled(transcriber, locale: config.locale)
+    try await Availability.requireInstalled(transcriber, locale: locale.bcp47)
 
     // Start consuming results before analysis so nothing is missed.
     let results = transcriber.results()

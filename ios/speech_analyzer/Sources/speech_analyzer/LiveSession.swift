@@ -32,7 +32,7 @@ final class LiveSession: @unchecked Sendable {
     }
     let locale = try await Availability.requireReady(config)
     let transcriber = config.makeModule(locale: locale, volatile: true)
-    try await Availability.requireInstalled(transcriber, locale: config.locale)
+    try await Availability.requireInstalled(transcriber, locale: locale.bcp47)
     guard
       let format = await SpeechAnalyzer.bestAvailableAudioFormat(
         compatibleWith: [transcriber.module])
