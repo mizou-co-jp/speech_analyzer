@@ -7,7 +7,8 @@ issue: mizou-co-jp/tasks#442。GitHub: mizou-co-jp/speech_analyzer（private。�
 ## 状態（2026-12-12）
 - 機能 5 つ（対応確認 / 言語データのダウンロードと進み具合 / ファイルの文字起こし /
   マイクの逐次文字起こし / 型付き例外）を実装済み。README・CHANGELOG・example まで。
-- `fvm flutter test` 9 件通過、`fvm dart analyze` と `flutter analyze --fatal-infos` 0 件、
+- コードレビューの指摘 7 件を修正済み（下の「レビュー対応」）。
+- `fvm flutter test` 10 件通過、`fvm dart analyze` と `flutter analyze --fatal-infos` 0 件、
   `fvm dart pub publish --dry-run` 警告 0（80 KB）。
 
 ## 設計の判断
@@ -15,6 +16,12 @@ issue: mizou-co-jp/tasks#442。GitHub: mizou-co-jp/speech_analyzer（private。�
 - ストリーム（ダウンロード・マイク）は Dart 側で整数 id を振り、イベント `{id, event: data|error|done}` で多重化。
   購読の取り消しで `cancelDownload` / `cancelLive` を送る。
 - マイクは同時に 1 本だけ（2 本目は `BusyException`）。開始処理中に届いた停止・取り消しは保留して開始直後に実行する。
+  Dart の `_liveId` は既にあれば上書きしない（2 本目が busy で落ちても 1 本目を止められる）。
+- 呼び出しは 1 件ずつ別の Task なので順序が入れ替わりうる。**直列化はしない**（startLive の await 中に停止を受けられなくなる）。
+  代わりに、どの live とも一致しない id の停止・取り消しは「先に来た終了要求」として記録し、startLive の冒頭で効かせる
+  （停止なら done だけ送る／取り消しなら何も送らない）。id は単調増加なので、直近に開始した最大 id 以下は記録しない。
+- ダウンロードも同様: 開始の await 中・開始前に来た `cancelDownload` を記録し、await の後と登録前に確かめて黙って終える。
+- 音声の割り込み（began）とエンジン構成の変化で、停止と同じく確定結果まで出して done で閉じる。監視は終了時に外す。
 - マイク: AVAudioEngine の tap → `bestAvailableAudioFormat` へ AVAudioConverter で変換 → `AsyncStream<AnalyzerInput>`。
   途中結果は live のときだけ（`volatileResults`）。ファイル: `analyzeSequence(from:)` → `finalizeAndFinish(through:)`、確定結果だけ集める。
 - 時刻は `audioTimeRange` を常に付け、マイクロ秒の整数で渡して `Duration` に戻す。
@@ -29,7 +36,18 @@ issue: mizou-co-jp/tasks#442。GitHub: mizou-co-jp/speech_analyzer（private。�
 - iOS 27.0 シミュレータで example が起動し、チャンネル経由の呼び出しが返る。
   **ただしシミュレータでは `SpeechTranscriber.isAvailable` が false** だった。
 
+## レビュー対応（2026-12-12）
+1. ダウンロード開始中の取り消しが消える → 記録して開始後に効かせる。
+2. Dart `_liveId` の上書き → `??=`。テスト 1 本追加（旧コードで落ちることを確認済み）。
+3. 呼び出し順の入れ替わり → 先に来た終了要求の記録。
+4. 保留の停止を処理する前に `liveStartingId` を解く。
+5. 割り込み・構成変化の監視。
+6. 進み具合の間引きは割合が下がったときも送る。
+7. `requireInstalled` のエラーに解決済みロケール（bcp47）を渡す。
+Swift 側の 1・3〜5 は単体テストが無い（Dart から見えない競合のため）。ビルドが通ることまで。
+
 ## 確かめていないこと（実機が要る）
+- 割り込み・経路変化での終了（電話・イヤホン抜き差し）が実際に done で閉じるか。
 - **ファイル・マイクの文字起こしが実際に文字を返すかは未確認**（シミュでは SpeechTranscriber が使えず、
   シミュレータの操作許可も得られなかったため画面操作もしていない）。ダウンロードの進み具合も未確認。
 - DictationTranscriber 経路の動作（シミュで動く可能性あり。未試行）。
