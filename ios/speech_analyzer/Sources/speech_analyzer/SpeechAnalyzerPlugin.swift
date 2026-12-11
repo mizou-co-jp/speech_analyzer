@@ -8,6 +8,13 @@ public class SpeechAnalyzerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler
   private var eventSink: FlutterEventSink?
   /// Running downloads by stream id.
   var downloads: [Int: (task: Task<Void, Never>, request: AssetInstallationRequest)] = [:]
+  /// Highest download id that `startDownload` has begun with.
+  var maxStartedDownloadId = -1
+  /// Download ids still inside `startDownload` (before the task is registered).
+  var startingDownloadIds: Set<Int> = []
+  /// `cancelDownload` ids that arrived while their download was not registered
+  /// yet (still starting, or not started at all).
+  var cancelledDownloadIds: Set<Int> = []
   /// The running microphone session, if any.
   var live: LiveSession?
   /// Id of the live session being set up (guards against a second start).

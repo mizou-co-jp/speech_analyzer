@@ -48,12 +48,25 @@ extension SpeechAnalyzerPlugin {
   /// starts (unsupported locale, …) are thrown to the method call.
   @MainActor
   func startDownload(id: Int, config: TranscriberConfig) async throws {
+    maxStartedDownloadId = max(maxStartedDownloadId, id)
+    startingDownloadIds.insert(id)
+    defer {
+      startingDownloadIds.remove(id)
+      cancelledDownloadIds.remove(id)
+    }
+    // A cancel that arrived before or during the awaits below ends the
+    // download quietly: Dart is no longer listening.
+    if cancelledDownloadIds.contains(id) { return }
     let locale = try await config.resolvedLocale()
+    if cancelledDownloadIds.contains(id) { return }
     let transcriber = config.makeModule(locale: locale, volatile: false)
-    guard
-      let request = try await AssetInventory.assetInstallationRequest(
-        supporting: [transcriber.module])
-    else {
+    let request = try await AssetInventory.assetInstallationRequest(
+      supporting: [transcriber.module])
+    if cancelledDownloadIds.contains(id) {
+      request?.progress.cancel()
+      return
+    }
+    guard let request else {
       // Already installed: report a single finished event.
       emitData(
         id,
@@ -91,7 +104,15 @@ extension SpeechAnalyzerPlugin {
 
   @MainActor
   func cancelDownload(id: Int) {
-    guard let entry = downloads.removeValue(forKey: id) else { return }
+    guard let entry = downloads.removeValue(forKey: id) else {
+      // Not registered yet: remember the cancel for `startDownload`. Ids are
+      // increasing, so a cancel for an id that is neither starting nor newer
+      // than every started one belongs to a finished download and is dropped.
+      if startingDownloadIds.contains(id) || id > maxStartedDownloadId {
+        cancelledDownloadIds.insert(id)
+      }
+      return
+    }
     entry.task.cancel()
     entry.request.progress.cancel()
   }
