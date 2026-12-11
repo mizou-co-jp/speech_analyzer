@@ -268,6 +268,37 @@ void main() {
       expect(calls.map((c) => c.method), ['startLive', 'stopLive']);
     });
 
+    test('a second start failing with busy keeps the first stoppable', () async {
+      int? firstId;
+      handle((call) async {
+        final id = (call.arguments as Map)['id'] as int;
+        switch (call.method) {
+          case 'startLive':
+            if (firstId != null) throw PlatformException(code: 'busy');
+            firstId = id;
+          case 'stopLive':
+            emit({'id': id, 'event': 'done'});
+        }
+        return null;
+      });
+
+      final first = platform
+          .startLiveTranscription(const SpeechTranscriberConfig(locale: 'en'))
+          .drain<void>();
+      await pumpEventQueue();
+      await expectLater(
+        platform.startLiveTranscription(
+          const SpeechTranscriberConfig(locale: 'en'),
+        ),
+        emitsError(isA<BusyException>()),
+      );
+      await platform.stopLiveTranscription();
+      await first;
+
+      expect(calls.last.method, 'stopLive');
+      expect((calls.last.arguments as Map)['id'], firstId);
+    });
+
     test('a denied microphone fails the stream with a typed error', () async {
       handle(
         (call) async => throw PlatformException(

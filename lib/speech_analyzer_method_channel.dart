@@ -198,7 +198,10 @@ class MethodChannelSpeechAnalyzer extends SpeechAnalyzerPlatform {
     arguments: {'config': config.toMap()},
     cancelMethod: 'cancelLive',
     decode: TranscriptionSegment.fromMap,
-    onStart: (id) => _liveId = id,
+    // Keep the running session's id: a second start fails with `busy`, and
+    // overwriting here would let its onDone clear the id of the first one,
+    // leaving stopLiveTranscription unable to stop it.
+    onStart: (id) => _liveId ??= id,
     onDone: (id) {
       if (_liveId == id) _liveId = null;
     },
