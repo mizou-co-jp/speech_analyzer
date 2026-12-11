@@ -6,8 +6,8 @@ import UIKit
 /// async handlers; results and events are always sent back on the main actor.
 public class SpeechAnalyzerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   private var eventSink: FlutterEventSink?
-  /// Running download tasks by stream id.
-  var downloads: [Int: Task<Void, Never>] = [:]
+  /// Running downloads by stream id.
+  var downloads: [Int: (task: Task<Void, Never>, request: AssetInstallationRequest)] = [:]
   /// The running microphone session, if any.
   var live: LiveSession?
 
@@ -55,12 +55,6 @@ public class SpeechAnalyzerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler
     default:
       return try await routeMore(method, args)
     }
-  }
-
-  /// Hook for the handlers defined in the other files.
-  @MainActor
-  func routeMore(_ method: String, _ args: [String: Any]) async throws -> Any? {
-    return nil
   }
 
   // MARK: - Events

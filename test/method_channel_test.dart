@@ -25,13 +25,15 @@ void main() {
 
   group('availability', () {
     test('passes the transcriber type and decodes locales', () async {
-      handle((call) async => switch (call.method) {
-        'isAvailable' => true,
-        'supportedLocales' => ['en-US', 'ja-JP'],
-        'supportedLocale' => 'en-US',
-        'assetStatus' => 'installed',
-        _ => null,
-      });
+      handle(
+        (call) async => switch (call.method) {
+          'isAvailable' => true,
+          'supportedLocales' => ['en-US', 'ja-JP'],
+          'supportedLocale' => 'en-US',
+          'assetStatus' => 'installed',
+          _ => null,
+        },
+      );
 
       expect(await platform.isAvailable(TranscriberType.dictation), isTrue);
       expect(await platform.supportedLocales(TranscriberType.speech), [
@@ -70,6 +72,82 @@ void main() {
             'xx-XX',
           ),
         ),
+      );
+    });
+  });
+
+  group('downloadAssets', () {
+    late MockStreamHandlerEventSink sink;
+
+    setUp(() {
+      messenger.setMockStreamHandler(
+        platform.eventChannel,
+        MockStreamHandler.inline(onListen: (_, events) => sink = events),
+      );
+    });
+
+    test('streams progress tagged with its id and closes on done', () async {
+      handle((call) async {
+        final id = (call.arguments as Map)['id'];
+        if (call.method == 'downloadAssets') {
+          sink.success({'id': id + 100, 'event': 'done'}); // another stream
+          sink.success({
+            'id': id,
+            'event': 'data',
+            'data': {
+              'fractionCompleted': 0.5,
+              'completedUnitCount': 5,
+              'totalUnitCount': 10,
+              'isFinished': false,
+            },
+          });
+          sink.success({
+            'id': id,
+            'event': 'data',
+            'data': {
+              'fractionCompleted': 1.0,
+              'completedUnitCount': 10,
+              'totalUnitCount': 10,
+              'isFinished': true,
+            },
+          });
+          sink.success({'id': id, 'event': 'done'});
+        }
+        return null;
+      });
+
+      final events = await platform
+          .downloadAssets(const SpeechTranscriberConfig(locale: 'ja-JP'))
+          .toList();
+
+      expect(events, const [
+        AssetDownloadProgress(
+          fractionCompleted: 0.5,
+          completedUnitCount: 5,
+          totalUnitCount: 10,
+          isFinished: false,
+        ),
+        AssetDownloadProgress(
+          fractionCompleted: 1,
+          completedUnitCount: 10,
+          totalUnitCount: 10,
+          isFinished: true,
+        ),
+      ]);
+    });
+
+    test('cancelling the subscription cancels the native download', () async {
+      handle((call) async => null);
+      final sub = platform
+          .downloadAssets(const SpeechTranscriberConfig(locale: 'ja-JP'))
+          .listen((_) {});
+      await pumpEventQueue();
+      await sub.cancel();
+
+      expect(calls.map((c) => c.method), ['downloadAssets', 'cancelDownload']);
+      expect(
+        (calls.last.arguments as Map)['id'],
+        (calls.first.arguments as Map)['id'],
       );
     });
   });
