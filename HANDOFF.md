@@ -2,7 +2,8 @@
 
 iOS 26 の SpeechAnalyzer（SpeechTranscriber / DictationTranscriber）を Flutter から使う plugin。
 issue: mizou-co-jp/tasks#442。GitHub: mizou-co-jp/speech_analyzer（private。公開は利用者に確認してから）。
-作業枝 `dev`、`main` は雛形のまま。fvm 3.47.1（`.fvmrc`）。版 0.1.0。**pub.dev へは未公開**。
+作業枝 `dev`、`main` は雛形のまま。fvm 3.47.1（`.fvmrc`）。版 0.1.0。
+**2026-12-12 時点: GitHub は public、pub.dev に 0.1.0 公開済み。同日、発行元を mizou.co.jp に移し、GitHub Actions からの自動公開（タグ `v{{version}}`、push イベント）を有効にした。**次の版は version を上げて `v<版>` タグを push すれば公開される（0.1.0 は公開済みなので `v0.1.0` タグの push は失敗する）。
 
 ## 状態（2026-12-12）
 - 機能 5 つ（対応確認 / 言語データのダウンロードと進み具合 / ファイルの文字起こし /
