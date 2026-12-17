@@ -73,8 +73,10 @@ sealed class SpeechAnalyzerException implements Exception {
 /// The device (or simulator) cannot run the requested transcriber, for
 /// example `SpeechTranscriber.isAvailable` is `false` on this hardware.
 final class UnsupportedDeviceException extends SpeechAnalyzerException {
+  /// Creates a [UnsupportedDeviceException].
   const UnsupportedDeviceException(super.message);
 
+  /// Error code used on the platform channel.
   static const errorCode = 'unsupportedDevice';
 
   @override
@@ -83,8 +85,10 @@ final class UnsupportedDeviceException extends SpeechAnalyzerException {
 
 /// The requested locale is not supported by the transcriber.
 final class UnsupportedLocaleException extends SpeechAnalyzerException {
+  /// Creates a [UnsupportedLocaleException].
   const UnsupportedLocaleException(super.message, {required this.locale});
 
+  /// Error code used on the platform channel.
   static const errorCode = 'unsupportedLocale';
 
   /// The locale identifier that was rejected.
@@ -105,8 +109,10 @@ enum SpeechPermission {
 
 /// A required permission was denied or restricted.
 final class PermissionDeniedException extends SpeechAnalyzerException {
+  /// Creates a [PermissionDeniedException].
   const PermissionDeniedException(super.message, {required this.permission});
 
+  /// Error code used on the platform channel.
   static const errorCode = 'permissionDenied';
 
   /// The permission that is missing.
@@ -119,8 +125,10 @@ final class PermissionDeniedException extends SpeechAnalyzerException {
 /// The language model for the locale is not installed yet. Call
 /// `SpeechAnalyzer.downloadAssets` first.
 final class AssetsNotInstalledException extends SpeechAnalyzerException {
+  /// Creates a [AssetsNotInstalledException].
   const AssetsNotInstalledException(super.message, {required this.locale});
 
+  /// Error code used on the platform channel.
   static const errorCode = 'assetsNotInstalled';
 
   /// The locale whose assets are missing.
@@ -132,8 +140,10 @@ final class AssetsNotInstalledException extends SpeechAnalyzerException {
 
 /// The audio file does not exist or could not be opened as audio.
 final class AudioFileException extends SpeechAnalyzerException {
+  /// Creates a [AudioFileException].
   const AudioFileException(super.message, {this.path});
 
+  /// Error code used on the platform channel.
   static const errorCode = 'audioFile';
 
   /// The path that failed, when known.
@@ -146,8 +156,10 @@ final class AudioFileException extends SpeechAnalyzerException {
 /// A live transcription is already running. Only one microphone session can
 /// be active at a time.
 final class BusyException extends SpeechAnalyzerException {
+  /// Creates a [BusyException].
   const BusyException(super.message);
 
+  /// Error code used on the platform channel.
   static const errorCode = 'busy';
 
   @override
@@ -156,12 +168,14 @@ final class BusyException extends SpeechAnalyzerException {
 
 /// Any other failure reported by the Speech framework.
 final class AnalysisFailedException extends SpeechAnalyzerException {
+  /// Creates a [AnalysisFailedException].
   const AnalysisFailedException(
     super.message, {
     this.nativeDomain,
     this.nativeCode,
   });
 
+  /// Error code used on the platform channel.
   static const errorCode = 'analysisFailed';
 
   /// The `NSError` domain, e.g. `SFSpeechErrorDomain`.

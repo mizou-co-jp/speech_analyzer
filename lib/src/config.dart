@@ -60,6 +60,7 @@ sealed class TranscriberConfig {
 
 /// Configuration for `SpeechTranscriber`.
 final class SpeechTranscriberConfig extends TranscriberConfig {
+  /// Creates a [SpeechTranscriberConfig].
   const SpeechTranscriberConfig({
     required super.locale,
     super.alternatives,
@@ -109,6 +110,7 @@ final class SpeechTranscriberConfig extends TranscriberConfig {
 
 /// Configuration for `DictationTranscriber`.
 final class DictationTranscriberConfig extends TranscriberConfig {
+  /// Creates a [DictationTranscriberConfig].
   const DictationTranscriberConfig({
     required super.locale,
     super.alternatives,

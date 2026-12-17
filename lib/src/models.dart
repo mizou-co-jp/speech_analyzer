@@ -39,6 +39,7 @@ enum PermissionStatus {
 /// Progress of an asset download (`AssetInstallationRequest.progress`).
 @immutable
 class AssetDownloadProgress {
+  /// Creates a [AssetDownloadProgress].
   const AssetDownloadProgress({
     required this.fractionCompleted,
     required this.completedUnitCount,
@@ -93,6 +94,7 @@ class AssetDownloadProgress {
 /// `audioTimeRange` and `transcriptionConfidence` attributes.
 @immutable
 class TranscribedWord {
+  /// Creates a [TranscribedWord].
   const TranscribedWord({
     required this.text,
     required this.start,
@@ -143,6 +145,7 @@ class TranscribedWord {
 /// the same time range.
 @immutable
 class TranscriptionSegment {
+  /// Creates a [TranscriptionSegment].
   const TranscriptionSegment({
     required this.text,
     required this.start,
@@ -215,6 +218,7 @@ class TranscriptionSegment {
 /// The result of transcribing a whole file.
 @immutable
 class Transcription {
+  /// Creates a [Transcription].
   const Transcription({required this.segments});
 
   /// Decodes a platform channel map.

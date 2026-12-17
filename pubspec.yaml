@@ -1,9 +1,6 @@
 name: speech_analyzer
-description: >-
-  Flutter bindings for Apple's iOS 26 SpeechAnalyzer, SpeechTranscriber and
-  DictationTranscriber: on-device file and live microphone transcription with
-  typed results, asset downloads and typed errors.
-version: 0.1.0
+description: Flutter bindings for Apple's iOS 26 SpeechAnalyzer, SpeechTranscriber and DictationTranscriber for on-device speech-to-text.
+version: 0.1.1
 repository: https://github.com/mizou-co-jp/speech_analyzer
 issue_tracker: https://github.com/mizou-co-jp/speech_analyzer/issues
 topics:

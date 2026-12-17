@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Shorten the pubspec description and document the remaining public API.
+
 ## 0.1.0
 
 First release.
