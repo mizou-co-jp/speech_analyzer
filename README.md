@@ -6,7 +6,6 @@
 Transcribe audio files with per-word timestamps, or stream live microphone
 transcription with in-progress and final results, with no server and no API key.
 
-
 Uses `SpeechTranscriber` for long-form audio and `DictationTranscriber` for
 dictation-style input.
 
