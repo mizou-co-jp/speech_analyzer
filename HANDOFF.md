@@ -60,3 +60,9 @@ Swift 側の 1・3〜5 は単体テストが無い（Dart から見えない競�
 1. 実機（iOS 26）で example を動かし、上の「確かめていないこと」を埋める。
 2. 公開するか利用者に確認（GitHub を public に → pub.dev の自動公開設定 → タグ `v0.1.0`）。
 3. CI（macos-26 ランナー）が GitHub 上で通るかは未確認（private のため Actions の分数を消費する）。
+
+## 2026-12-18 README 整備（#472）
+README 冒頭に英語の説明と example の画面写真（doc/images/example-home.png、シミュレータで撮影。
+SpeechTranscriber は使えない旨の画面で、文字起こし結果は載せていない）、Platform support 表、Quick start を追加。
+pubspec に screenshots を追加。`pub publish --dry-run` は警告 0。写真は main に届くまで pub.dev では表示されない。
+版上げ・公開・タグ・main への merge は未実施（利用者に聞いてから）。
