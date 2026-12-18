@@ -2,9 +2,14 @@
 
 [![CI](https://github.com/mizou-co-jp/speech_analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/mizou-co-jp/speech_analyzer/actions/workflows/ci.yml)
 
-On-device speech-to-text for Flutter using Apple's **SpeechAnalyzer** framework
-(iOS 26+): `SpeechTranscriber` for long-form audio and `DictationTranscriber`
-for dictation-style input.
+**On-device speech-to-text for Flutter, built on Apple's iOS 26 SpeechAnalyzer.**
+Transcribe audio files with per-word timestamps, or stream live microphone
+transcription with in-progress and final results, with no server and no API key.
+
+<img src="https://raw.githubusercontent.com/mizou-co-jp/speech_analyzer/main/doc/images/example-home.png" width="300" alt="The example app: locale picker, asset download, file transcription and microphone buttons">
+
+Uses `SpeechTranscriber` for long-form audio and `DictationTranscriber` for
+dictation-style input.
 
 - Check device and locale support
 - Download language assets with a progress `Stream`
@@ -14,33 +19,53 @@ for dictation-style input.
   from final ones
 - Typed exceptions (`sealed class SpeechAnalyzerException`)
 
+## Platform support
+
 | Platform | Support |
 |---|---|
-| iOS 26.0+ | ✅ (Swift Package Manager and CocoaPods) |
-| Android, web, desktop | ❌ |
+| iOS 26.0+ (device) | Yes, via Swift Package Manager or CocoaPods |
+| iOS Simulator | Builds and runs, but `SpeechTranscriber.isAvailable` is `false`; use a device for recognition |
+| Android, web, macOS, Windows, Linux | No (iOS-only plugin) |
 
-## Installation
+Requires Flutter 3.38+ and Dart 3.13+.
 
-```sh
-flutter pub add speech_analyzer
-```
+## Quick start
 
-Set the deployment target to iOS 26.0 (Runner target in Xcode, and
-`platform :ios, '26.0'` in `ios/Podfile` if you use CocoaPods), then add the
-usage descriptions to `ios/Runner/Info.plist`:
+1. Add the package and set the Runner's deployment target to iOS 26.0
+   (and `platform :ios, '26.0'` in `ios/Podfile` if you use CocoaPods):
 
-```xml
-<key>NSMicrophoneUsageDescription</key>
-<string>Used to transcribe what you say.</string>
-<key>NSSpeechRecognitionUsageDescription</key>
-<string>Used to turn speech into text on this device.</string>
-```
+   ```sh
+   flutter pub add speech_analyzer
+   ```
+
+2. Add the usage descriptions to `ios/Runner/Info.plist`:
+
+   ```xml
+   <key>NSMicrophoneUsageDescription</key>
+   <string>Used to transcribe what you say.</string>
+   <key>NSSpeechRecognitionUsageDescription</key>
+   <string>Used to turn speech into text on this device.</string>
+   ```
+
+3. Transcribe an audio file:
+
+   ```dart
+   import 'package:speech_analyzer/speech_analyzer.dart';
+
+   Future<String> transcribe(String path) async {
+     const analyzer = SpeechAnalyzer();
+     const config = SpeechTranscriberConfig(locale: 'en-US');
+     if (await analyzer.assetStatus(config) != AssetStatus.installed) {
+       await analyzer.downloadAssets(config).drain<void>();
+     }
+     final result = await analyzer.transcribeFile(path, config: config);
+     return result.text;
+   }
+   ```
 
 ## Usage
 
 ```dart
-import 'package:speech_analyzer/speech_analyzer.dart';
-
 const analyzer = SpeechAnalyzer();
 const config = SpeechTranscriberConfig(locale: 'en-US', confidence: true);
 ```
@@ -141,8 +166,7 @@ All methods throw subclasses of `SpeechAnalyzerException`:
 
 ## Notes
 
-- `SpeechTranscriber.isAvailable` is `false` on the iOS Simulator; test
-  `SpeechTranscriber` on a device. `DictationTranscriber` is a fallback.
+- `DictationTranscriber` is a fallback where `SpeechTranscriber` is unavailable.
 - Times are reported with microsecond precision as `Duration`.
 
 ## License
