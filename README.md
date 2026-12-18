@@ -6,7 +6,6 @@
 Transcribe audio files with per-word timestamps, or stream live microphone
 transcription with in-progress and final results, with no server and no API key.
 
-<img src="https://raw.githubusercontent.com/mizou-co-jp/speech_analyzer/main/doc/images/example-home.png" width="300" alt="The example app: locale picker, asset download, file transcription and microphone buttons">
 
 Uses `SpeechTranscriber` for long-form audio and `DictationTranscriber` for
 dictation-style input.

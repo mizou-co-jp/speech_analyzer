@@ -3,9 +3,6 @@ description: Flutter bindings for Apple's iOS 26 SpeechAnalyzer, SpeechTranscrib
 version: 0.1.1
 repository: https://github.com/mizou-co-jp/speech_analyzer
 issue_tracker: https://github.com/mizou-co-jp/speech_analyzer/issues
-screenshots:
-  - description: The example app on iOS 26 (SpeechTranscriber is unavailable on the Simulator, so this shows the UI only).
-    path: doc/images/example-home.png
 topics:
   - speech
   - speech-recognition
